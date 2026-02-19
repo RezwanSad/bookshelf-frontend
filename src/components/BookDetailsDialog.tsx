@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,7 @@ export function BookDetailsDialog({
   const [status, setStatus] = useState(book?.status || 'want_to_read')
   const [isUpdating, setIsUpdating] = useState(false)
   const [rating, setRating] = useState(book?.rating || 0)
+  const [notes, setNotes] = useState(book?.notes || '') 
   const [isDeleting, setIsDeleting] = useState(false)
 
   // Sync state when a different book is opened
@@ -43,6 +45,7 @@ export function BookDetailsDialog({
     if (book) {
       setStatus(book.status || 'want_to_read')
       setRating(book.rating || 0)
+      setNotes(book.notes || '')
     }
   }, [book?.id])
 
@@ -62,13 +65,30 @@ export function BookDetailsDialog({
   }
 
   const handleRatingChange = async (newRating: number) => {
-  setRating(newRating)
+    setRating(newRating)
+    setIsUpdating(true)
+    try {
+      await booksAPI.updateBook(book.id, { rating: newRating })
+      onBookUpdated()
+    } catch (error) {
+      console.error('Failed to update rating:', error)
+    } finally {
+      setIsUpdating(false)
+    }
+  }
+
+const handleNotesChange = async (newNotes: string) => {
+  setNotes(newNotes)
+  // Debounce the save to avoid too many API calls
+}
+
+const handleNotesSave = async () => {
   setIsUpdating(true)
   try {
-    await booksAPI.updateBook(book.id, { rating: newRating })
+    await booksAPI.updateBook(book.id, { notes })
     onBookUpdated()
   } catch (error) {
-    console.error('Failed to update rating:', error)
+    console.error('Failed to update notes:', error)
   } finally {
     setIsUpdating(false)
   }
@@ -169,6 +189,23 @@ export function BookDetailsDialog({
               {rating === 0 && (
                 <p className="text-xs text-slate-500">Click to rate this book</p>
               )}
+            </div>
+
+            {/* Notes Section */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">
+                Your Notes
+              </label>
+              <Textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                onBlur={handleNotesSave}
+                placeholder="Write your thoughts, review, or notes about this book..."
+                className="min-h-[120px] resize-none"
+              />
+              <p className="text-xs text-slate-500">
+                Notes save automatically when you click outside
+              </p>
             </div>
 
             {/* ISBN */}

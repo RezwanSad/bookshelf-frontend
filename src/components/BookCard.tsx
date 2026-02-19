@@ -9,10 +9,11 @@ interface BookCardProps {
   cover_image?: string
   status?: string
   rating?: number  
+  notes?: string
   onClick?: () => void
 }
 
-export function BookCard({ id, title, author, cover_image, status, rating, onClick }: BookCardProps) {  const getStatusColor = (status?: string) => {
+export function BookCard({ id, title, author, cover_image, status, rating, notes, onClick }: BookCardProps) {  const getStatusColor = (status?: string) => {
     switch (status) {
       case 'read':
         return 'bg-green-500'
@@ -84,6 +85,13 @@ export function BookCard({ id, title, author, cover_image, status, rating, onCli
         {rating && rating > 0 && (
           <div className="mt-1">
             <StarRating rating={rating} readonly size="sm" />
+          </div>
+        )}
+        {notes && (
+          <div className="mt-1">
+            <p className="text-xs text-slate-500 line-clamp-2 italic">
+              "{notes}"
+            </p>
           </div>
         )}
       </div>

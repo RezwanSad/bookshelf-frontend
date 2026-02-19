@@ -7,6 +7,7 @@ interface Book {
   status: string
   cover_image?: string
   rating?: number
+  notes?: string 
 }
 
 interface BookshelfProps {
@@ -33,7 +34,8 @@ export function Bookshelf({ books, onBookClick }: BookshelfProps) {
               author={book.author || 'Unknown'}
               cover_image={book.cover_image}
               status={book.status}
-              rating={book.rating}  // ← Add this
+              rating={book.rating}
+              notes={book.notes}
               onClick={() => onBookClick(book)}
             />
           ))}

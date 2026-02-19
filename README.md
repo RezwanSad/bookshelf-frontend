@@ -24,10 +24,10 @@ Bookshelf is a modern book tracking application that goes beyond simple catalogi
 
 ### Smart Recommendations
 - **Personalized Suggestions** - Get book recommendations based on your highly-rated books and reading history
-- **Category-Based Discovery** - Find books in your favorite genres automatically
+- **Category-Based Discovery** - Find books in your favorite genres automatically from Google Books
 - **Author-Based Suggestions** - Discover more books by authors you love
-- **Reading Pattern Analysis** - Visual breakdown of your reading preferences by genre and author
-- **Similarity Scoring** - See how well each recommendation matches your taste
+- **Reading Pattern Analysis** - Visual breakdown of your reading preferences by status and author
+- **Intelligent Deduplication** - Never see books you've already added to your shelf
 
 ### User Experience
 - **Beautiful Book Display** - Grid view with book covers, ratings, and status badges
@@ -99,6 +99,7 @@ pip install -r requirements.txt
 cat > .env << EOF
 JWT_SECRET_KEY=your-secret-key-here
 DATABASE_PATH=bookshelf.db
+GOOGLE_BOOKS_API_KEY=your-google-books-api-key
 EOF
 
 # Run the backend
@@ -232,10 +233,14 @@ Response: {
   "based_on": 5,
   "recommendations": [
     {
-      "title": "...",
-      "author": "...",
-      "categories": ["..."],
-      ...
+      "google_volume_id": "abc123",
+      "title": "Recommended Book",
+      "author": "Author Name",
+      "isbn": "1234567890",
+      "cover_image": "https://...",
+      "description": "Book description...",
+      "published_date": "2020",
+      "categories": ["Fiction", "Sci-Fi"]
     }
   ]
 }
@@ -259,10 +264,17 @@ Authorization: Bearer <token>
 
 Response: {
   "total_books": 15,
-  "clusters": {
-    "Science Fiction": { "count": 6, "percentage": 40.0 },
-    "Fantasy": { "count": 5, "percentage": 33.3 }
-  }
+  "by_status": {
+    "read": { "count": 8, "titles": ["Book 1", "Book 2", ...] },
+    "reading": { "count": 4, "titles": [...] },
+    "want_to_read": { "count": 3, "titles": [...] }
+  },
+  "by_author": {
+    "Pierce Brown": { "count": 3, "titles": [...] },
+    "Brandon Sanderson": { "count": 2, "titles": [...] }
+  },
+  "average_rating": 4.2,
+  "rated_books": 10
 }
 ```
 

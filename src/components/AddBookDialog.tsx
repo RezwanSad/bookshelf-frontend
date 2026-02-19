@@ -1,28 +1,26 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { booksAPI } from '@/lib/api'
-import { Plus } from 'lucide-react'
 
 interface AddBookDialogProps {
   onBookAdded: () => void
 }
 
 export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
-  const [open, setOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<any[]>([])
   const [isSearching, setIsSearching] = useState(false)
-  const [isAdding, setIsAdding] = useState(false)
+  const [selectedStatuses, setSelectedStatuses] = useState<{ [key: number]: string }>({})
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return
@@ -31,6 +29,13 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
     try {
       const response = await booksAPI.searchGoogleBooks(searchQuery)
       setSearchResults(response.data.books || [])
+      
+      // Initialize all statuses to 'want_to_read'
+      const initialStatuses: { [key: number]: string } = {}
+      response.data.books.forEach((_: any, index: number) => {
+        initialStatuses[index] = 'want_to_read'
+      })
+      setSelectedStatuses(initialStatuses)
     } catch (error) {
       console.error('Search error:', error)
     } finally {
@@ -38,47 +43,54 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
     }
   }
 
-  const handleAddBook = async (book: any) => {
-    setIsAdding(true)
+  const handleStatusChange = (index: number, status: string) => {
+    setSelectedStatuses(prev => ({
+      ...prev,
+      [index]: status
+    }))
+  }
+
+  const handleAddBook = async (book: any, index: number) => {
     try {
       await booksAPI.addBook({
         title: book.title,
-        author: book.authors?.join(', ') || 'Unknown',
+        author: book.author || book.authors?.join(', ') || 'Unknown',
         isbn: book.isbn,
         cover_image: book.cover_image,
         description: book.description,
-        google_volume_id: book.volume_id,
-        status: 'want_to_read'
+        google_volume_id: book.google_volume_id || book.volume_id,
+        status: selectedStatuses[index] || 'want_to_read'
       })
       
       onBookAdded()
-      setOpen(false)
+      setIsOpen(false)
       setSearchQuery('')
       setSearchResults([])
+      setSelectedStatuses({})
     } catch (error) {
       console.error('Add book error:', error)
-    } finally {
-      setIsAdding(false)
     }
   }
 
+  if (!isOpen) {
+    return (
+      <Button onClick={() => setIsOpen(true)} size="lg">
+        + Add Book
+      </Button>
+    )
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="lg" className="gap-2">
-          <Plus className="h-5 w-5" />
-          Add Book
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Add a Book</DialogTitle>
-          <DialogDescription>
-            Search for books using Google Books API
-          </DialogDescription>
-        </DialogHeader>
-        
-        <div className="space-y-4">
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-lg w-full max-w-3xl max-h-[80vh] overflow-y-auto">
+        <div className="p-6 space-y-4">
+          <div className="flex justify-between items-center">
+            <h2 className="text-2xl font-bold">Add a Book</h2>
+            <Button variant="outline" onClick={() => setIsOpen(false)}>
+              Close
+            </Button>
+          </div>
+
           <div className="flex gap-2">
             <Input
               placeholder="Search by title, author, or ISBN..."
@@ -96,19 +108,19 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
               {searchResults.map((book, index) => (
                 <div
                   key={index}
-                  className="flex gap-4 p-3 border rounded-lg hover:bg-slate-50"
+                  className="flex gap-4 p-4 border rounded-lg hover:bg-slate-50"
                 >
                   {book.cover_image && (
                     <img
                       src={book.cover_image}
                       alt={book.title}
-                      className="w-16 h-24 object-cover rounded"
+                      className="w-20 h-28 object-cover rounded shadow-sm"
                     />
                   )}
-                  <div className="flex-1">
-                    <h4 className="font-semibold">{book.title}</h4>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-semibold text-lg">{book.title}</h4>
                     <p className="text-sm text-slate-600">
-                      {book.authors?.join(', ') || 'Unknown Author'}
+                      {book.author || book.authors?.join(', ') || 'Unknown Author'}
                     </p>
                     {book.published_date && (
                       <p className="text-xs text-slate-500 mt-1">
@@ -116,19 +128,42 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
                       </p>
                     )}
                   </div>
-                  <Button
-                    onClick={() => handleAddBook(book)}
-                    disabled={isAdding}
-                    size="sm"
-                  >
-                    Add
-                  </Button>
+                  
+                  <div className="flex flex-col gap-2 items-end">
+                    <Select
+                      value={selectedStatuses[index] || 'want_to_read'}
+                      onValueChange={(value) => handleStatusChange(index, value)}
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="want_to_read">Want to Read</SelectItem>
+                        <SelectItem value="reading">Currently Reading</SelectItem>
+                        <SelectItem value="read">Already Read</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    
+                    <Button
+                      onClick={() => handleAddBook(book, index)}
+                      size="sm"
+                      className="w-full"
+                    >
+                      Add to Shelf
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
           )}
+
+          {searchResults.length === 0 && searchQuery && !isSearching && (
+            <div className="text-center py-8 text-slate-500">
+              No results found. Try a different search term.
+            </div>
+          )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   )
 }

@@ -17,6 +17,19 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// On 401, clear storage and redirect to login
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('access_token')
+      localStorage.removeItem('user')
+      window.location.href = '/login'
+    }
+    return Promise.reject(error)
+  }
+)
+
 // Auth API calls
 export const authAPI = {
   login: (email: string, password: string) => 

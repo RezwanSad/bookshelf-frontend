@@ -114,7 +114,7 @@ def update_book(book_id):
     # Build dynamic update — only update fields that were sent
     fields = []
     values = []
-    for field in ('title', 'author', 'isbn', 'cover_image', 'description', 'status'):
+    for field in ('title', 'author', 'isbn', 'cover_image', 'description', 'status', 'rating'):
         if field in data:
             fields.append(f'{field} = %s')
             values.append(data[field])

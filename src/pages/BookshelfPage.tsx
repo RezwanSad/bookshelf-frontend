@@ -4,13 +4,15 @@ import { useAuth } from '@/lib/auth-context'
 import { booksAPI } from '@/lib/api'
 import { Bookshelf } from '@/components/Bookshelf'
 import { AddBookDialog } from '@/components/AddBookDialog'
-import { Badge } from '@/components/ui/badge'
+import { BookDetailsDialog } from '@/components/BookDetailsDialog'
 
 export default function BookshelfPage() {
   const { user, logout } = useAuth()
   const [books, setBooks] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [filter, setFilter] = useState<string | null>(null)
+  const [selectedBook, setSelectedBook] = useState<any>(null)
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
 
   const fetchBooks = async () => {
     setIsLoading(true)
@@ -29,8 +31,17 @@ export default function BookshelfPage() {
   }, [])
 
   const handleBookClick = (book: any) => {
-    // TODO: Open book details sheet
-    console.log('Book clicked:', book)
+    setSelectedBook(book)
+    setIsSheetOpen(true)
+  }
+
+  const handleBookUpdated = () => {
+    fetchBooks()
+  }
+
+  const handleBookDeleted = () => {
+    fetchBooks()
+    setIsSheetOpen(false)
   }
 
   const filteredBooks = filter
@@ -63,7 +74,7 @@ export default function BookshelfPage() {
 
       {/* Filters */}
       <div className="bg-white border-b border-slate-200 px-4 py-4">
-        <div className="max-w-7xl mx-auto flex gap-3 items-center">
+        <div className="max-w-7xl mx-auto flex gap-3 items-center flex-wrap">
           <span className="text-sm font-medium text-slate-700">Filter:</span>
           <Button
             variant={filter === null ? 'default' : 'outline'}
@@ -77,6 +88,7 @@ export default function BookshelfPage() {
             size="sm"
             onClick={() => setFilter('want_to_read')}
           >
+            <div className="w-2 h-2 rounded-full bg-blue-300 mr-2" />
             Want to Read ({counts.want_to_read})
           </Button>
           <Button
@@ -84,6 +96,7 @@ export default function BookshelfPage() {
             size="sm"
             onClick={() => setFilter('reading')}
           >
+            <div className="w-2 h-2 rounded-full bg-yellow-300 mr-2" />
             Reading ({counts.reading})
           </Button>
           <Button
@@ -91,6 +104,7 @@ export default function BookshelfPage() {
             size="sm"
             onClick={() => setFilter('read')}
           >
+            <div className="w-2 h-2 rounded-full bg-green-300 mr-2" />
             Read ({counts.read})
           </Button>
         </div>
@@ -106,6 +120,15 @@ export default function BookshelfPage() {
           <Bookshelf books={filteredBooks} onBookClick={handleBookClick} />
         )}
       </main>
+
+      {/* Book Details Sheet */}
+      <BookDetailsDialog
+        book={selectedBook}
+        open={isSheetOpen}
+        onOpenChange={setIsSheetOpen}
+        onBookUpdated={handleBookUpdated}
+        onBookDeleted={handleBookDeleted}
+      />
     </div>
   )
 }

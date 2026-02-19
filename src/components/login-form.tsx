@@ -12,12 +12,14 @@ import { Label } from "@/components/ui/label"
 import { useState, FormEvent } from "react"
 import { useNavigate } from "react-router-dom"
 import { authAPI } from "@/lib/api"
+import { useAuth } from "@/lib/auth-context"
 
 export function LoginForm({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
@@ -31,9 +33,7 @@ export function LoginForm({
     try {
       const response = await authAPI.login(email, password)
       
-      localStorage.setItem('access_token', response.data.token)
-      
-      localStorage.setItem('user', JSON.stringify(response.data.user))
+      login(response.data.token, response.data.user)
       
       navigate('/bookshelf')
     } catch (err: any) {

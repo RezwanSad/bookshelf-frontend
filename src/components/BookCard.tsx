@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import { StarRating } from './StarRating'
+import { Star } from 'lucide-react'
 
 interface BookCardProps {
   id: number
@@ -70,6 +70,16 @@ export function BookCard({ id, title, author, cover_image, status, rating, notes
           </div>
         )}
 
+        {/* Rating Pill */}
+        {rating && rating > 0 && (
+          <div className="absolute bottom-2 left-2">
+            <span className="flex items-center gap-1 bg-black/70 text-white text-xs font-semibold px-2 py-0.5 rounded-full">
+              <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
+              {rating}
+            </span>
+          </div>
+        )}
+
         {/* Hover Overlay */}
         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
           <p className="text-white text-sm font-medium px-4 text-center">
@@ -82,11 +92,6 @@ export function BookCard({ id, title, author, cover_image, status, rating, notes
       <div className="mt-2 w-40">
         <p className="font-semibold text-sm text-slate-900 line-clamp-2">{title}</p>
         <p className="text-xs text-slate-600 line-clamp-1">{author}</p>
-        {rating && rating > 0 && (
-          <div className="mt-1">
-            <StarRating rating={rating} readonly size="sm" />
-          </div>
-        )}
         {notes && (
           <div className="mt-1">
             <p className="text-xs text-slate-500 line-clamp-2 italic">

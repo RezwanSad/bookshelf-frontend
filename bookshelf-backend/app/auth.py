@@ -24,11 +24,13 @@ def register():
 
     try:
         cur.execute(
-            'INSERT INTO users (email, password_hash, name) VALUES (%s, %s, %s) RETURNING id, email, name',
+            'INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?)',
             (email, password_hash, name)
         )
-        user = cur.fetchone()
+        new_id = cur.lastrowid
         conn.commit()
+        cur.execute('SELECT id, email, name FROM users WHERE id = ?', (new_id,))
+        user = dict(cur.fetchone())
 
         access_token = create_access_token(identity=str(user['id']))
         return jsonify({'token': access_token, 'user': user}), 201
@@ -54,7 +56,7 @@ def login():
 
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute('SELECT * FROM users WHERE email = %s', (email,))
+    cur.execute('SELECT * FROM users WHERE email = ?', (email,))
     user = cur.fetchone()
     cur.close()
     conn.close()
@@ -81,7 +83,7 @@ def get_me():
 
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute('SELECT id, email, name, created_at FROM users WHERE id = %s', (user_id,))
+    cur.execute('SELECT id, email, name, created_at FROM users WHERE id = ?', (user_id,))
     user = cur.fetchone()
     cur.close()
     conn.close()
@@ -89,4 +91,4 @@ def get_me():
     if not user:
         return jsonify({'error': 'User not found'}), 404
 
-    return jsonify(user)
+    return jsonify(dict(user))

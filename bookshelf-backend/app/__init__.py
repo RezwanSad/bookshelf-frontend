@@ -20,7 +20,9 @@ def create_app():
     # Register blueprints
     from app.routes import books_bp
     from app.auth import auth_bp
+    from app.recommendations import recommendations_bp
     app.register_blueprint(books_bp, url_prefix='/api')
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
+    app.register_blueprint(recommendations_bp, url_prefix='/api')
     
     return app

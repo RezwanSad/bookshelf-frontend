@@ -2,7 +2,7 @@ import axios from 'axios'
 
 // Create axios instance with base URL
 const api = axios.create({
-  baseURL: 'http://127.0.0.1:5000/api',  // Your Flask backend
+  baseURL: 'http://54.89.198.231:5000/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -17,11 +17,12 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// On 401, clear storage and redirect to login
+// On 401, clear storage and redirect to login — but only if not on an auth route
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const isAuthRoute = error.config?.url?.startsWith('/auth/')
+    if (error.response?.status === 401 && !isAuthRoute) {
       localStorage.removeItem('access_token')
       localStorage.removeItem('user')
       window.location.href = '/login'
@@ -42,7 +43,7 @@ export const authAPI = {
     api.get('/auth/me'),
 }
 
-// Books API calls (we'll use these later)
+// Books API calls 
 export const booksAPI = {
   getBooks: () => 
     api.get('/books'),
@@ -58,6 +59,18 @@ export const booksAPI = {
   
   searchGoogleBooks: (query: string) => 
     api.get(`/books/search?q=${query}`),
+}
+
+// Recommendations API calls
+export const recommendationsAPI = {
+  getPersonalizedRecommendations: (n = 10) => 
+    api.get(`/recommendations/for-me?n=${n}`),
+  
+  getSimilarBooks: (bookId: number, n = 5) => 
+    api.get(`/recommendations/similar/${bookId}?n=${n}`),
+  
+  getClusterAnalysis: () => 
+    api.get('/recommendations/clusters'),
 }
 
 export default api

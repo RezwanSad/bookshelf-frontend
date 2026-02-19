@@ -1,8 +1,9 @@
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.database import get_db_connection
+from app.database import get_db_connection, row_to_dict, rows_to_list
 from app.services.google_books import search_books, get_book_by_volume_id
 import requests as http_requests
+import json
 
 books_bp = Blueprint('books', __name__)
 
@@ -14,25 +15,22 @@ VALID_STATUSES = {'want_to_read', 'reading', 'read'}
 @books_bp.route('/books', methods=['GET'])
 @jwt_required()
 def get_books():
-    """Get all books on the shelf for the logged-in user, optionally filtered by status."""
     user_id = get_jwt_identity()
     status = request.args.get('status')
 
     conn = get_db_connection()
     cur = conn.cursor()
-
     if status:
         cur.execute(
-            'SELECT * FROM books WHERE user_id = %s AND status = %s ORDER BY created_at DESC',
+            'SELECT * FROM books WHERE user_id = ? AND status = ? ORDER BY created_at DESC',
             (user_id, status)
         )
     else:
         cur.execute(
-            'SELECT * FROM books WHERE user_id = %s ORDER BY created_at DESC',
+            'SELECT * FROM books WHERE user_id = ? ORDER BY created_at DESC',
             (user_id,)
         )
-
-    books = cur.fetchall()
+    books = rows_to_list(cur.fetchall())
     cur.close()
     conn.close()
     return jsonify(books)
@@ -41,13 +39,12 @@ def get_books():
 @books_bp.route('/books/<int:book_id>', methods=['GET'])
 @jwt_required()
 def get_book(book_id):
-    """Get a single book from the shelf, scoped to the logged-in user."""
     user_id = get_jwt_identity()
 
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute('SELECT * FROM books WHERE id = %s AND user_id = %s', (book_id, user_id))
-    book = cur.fetchone()
+    cur.execute('SELECT * FROM books WHERE id = ? AND user_id = ?', (book_id, user_id))
+    book = row_to_dict(cur.fetchone())
     cur.close()
     conn.close()
 
@@ -59,7 +56,6 @@ def get_book(book_id):
 @books_bp.route('/books', methods=['POST'])
 @jwt_required()
 def add_book():
-    """Add a book to the logged-in user's shelf."""
     user_id = get_jwt_identity()
     data = request.json
 
@@ -70,12 +66,15 @@ def add_book():
     if status not in VALID_STATUSES:
         return jsonify({'error': f'Invalid status. Must be one of: {", ".join(VALID_STATUSES)}'}), 400
 
+    # SQLite stores arrays as JSON strings
+    categories = data.get('categories')
+    categories_str = json.dumps(categories) if categories else None
+
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute(
-        '''INSERT INTO books (title, author, isbn, cover_image, description, status, google_volume_id, user_id)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-           RETURNING *''',
+        '''INSERT INTO books (title, author, isbn, cover_image, description, status, google_volume_id, user_id, categories)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
         (
             data['title'],
             data.get('author'),
@@ -85,10 +84,13 @@ def add_book():
             status,
             data.get('google_volume_id'),
             user_id,
+            categories_str,
         )
     )
-    new_book = cur.fetchone()
+    new_id = cur.lastrowid
     conn.commit()
+    cur.execute('SELECT * FROM books WHERE id = ?', (new_id,))
+    new_book = row_to_dict(cur.fetchone())
     cur.close()
     conn.close()
     return jsonify(new_book), 201
@@ -97,7 +99,6 @@ def add_book():
 @books_bp.route('/books/<int:book_id>', methods=['PUT'])
 @jwt_required()
 def update_book(book_id):
-    """Update a book on the logged-in user's shelf."""
     user_id = get_jwt_identity()
     data = request.json
 
@@ -111,12 +112,11 @@ def update_book(book_id):
     conn = get_db_connection()
     cur = conn.cursor()
 
-    # Build dynamic update — only update fields that were sent
     fields = []
     values = []
     for field in ('title', 'author', 'isbn', 'cover_image', 'description', 'status', 'rating', 'notes'):
         if field in data:
-            fields.append(f'{field} = %s')
+            fields.append(f'{field} = ?')
             values.append(data[field])
 
     if not fields:
@@ -124,11 +124,12 @@ def update_book(book_id):
 
     values.extend([book_id, user_id])
     cur.execute(
-        f'UPDATE books SET {", ".join(fields)} WHERE id = %s AND user_id = %s RETURNING *',
+        f'UPDATE books SET {", ".join(fields)} WHERE id = ? AND user_id = ?',
         values
     )
-    updated_book = cur.fetchone()
     conn.commit()
+    cur.execute('SELECT * FROM books WHERE id = ? AND user_id = ?', (book_id, user_id))
+    updated_book = row_to_dict(cur.fetchone())
     cur.close()
     conn.close()
 
@@ -140,22 +141,21 @@ def update_book(book_id):
 @books_bp.route('/books/<int:book_id>', methods=['DELETE'])
 @jwt_required()
 def delete_book(book_id):
-    """Remove a book from the logged-in user's shelf."""
     user_id = get_jwt_identity()
 
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute(
-        'DELETE FROM books WHERE id = %s AND user_id = %s RETURNING id',
-        (book_id, user_id)
-    )
-    deleted = cur.fetchone()
+    cur.execute('SELECT id FROM books WHERE id = ? AND user_id = ?', (book_id, user_id))
+    exists = cur.fetchone()
+    if not exists:
+        cur.close()
+        conn.close()
+        return jsonify({'error': 'Book not found'}), 404
+
+    cur.execute('DELETE FROM books WHERE id = ? AND user_id = ?', (book_id, user_id))
     conn.commit()
     cur.close()
     conn.close()
-
-    if not deleted:
-        return jsonify({'error': 'Book not found'}), 404
     return jsonify({'message': 'Book deleted', 'id': book_id})
 
 
@@ -164,7 +164,6 @@ def delete_book(book_id):
 @books_bp.route('/books/search', methods=['GET'])
 @jwt_required()
 def search_google_books():
-    """Search Google Books API. Query param: q (required), max_results (optional)."""
     query = request.args.get('q', '').strip()
     if not query:
         return jsonify({'error': 'Query parameter "q" is required'}), 400
@@ -184,7 +183,6 @@ def search_google_books():
 @books_bp.route('/books/google/<volume_id>', methods=['GET'])
 @jwt_required()
 def get_google_book(volume_id):
-    """Fetch a single book's details from Google Books by volume ID."""
     try:
         book = get_book_by_volume_id(volume_id)
         return jsonify(book)

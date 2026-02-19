@@ -59,6 +59,7 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
         cover_image: book.cover_image,
         description: book.description,
         google_volume_id: book.google_volume_id || book.volume_id,
+        categories: book.categories || [],
         status: selectedStatuses[index] || 'want_to_read'
       })
       
@@ -74,31 +75,32 @@ export function AddBookDialog({ onBookAdded }: AddBookDialogProps) {
 
   if (!isOpen) {
     return (
-      <Button onClick={() => setIsOpen(true)} size="lg">
-        + Add Book
+      <Button onClick={() => setIsOpen(true)} size="sm" className="text-xs sm:text-sm flex-1 sm:flex-none">
+        + Add
       </Button>
     )
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg w-full max-w-3xl max-h-[80vh] overflow-y-auto">
-        <div className="p-6 space-y-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold">Add a Book</h2>
-            <Button variant="outline" onClick={() => setIsOpen(false)}>
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white rounded-lg w-full max-w-3xl max-h-[90vh] sm:max-h-[80vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-3 sm:space-y-4">
+          <div className="flex justify-between items-center gap-2">
+            <h2 className="text-lg sm:text-2xl font-bold">Add a Book</h2>
+            <Button variant="outline" onClick={() => setIsOpen(false)} size="sm">
               Close
             </Button>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Input
               placeholder="Search by title, author, or ISBN..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+              className="text-sm"
             />
-            <Button onClick={handleSearch} disabled={isSearching}>
+            <Button onClick={handleSearch} disabled={isSearching} size="sm" className="sm:w-auto">
               {isSearching ? 'Searching...' : 'Search'}
             </Button>
           </div>
